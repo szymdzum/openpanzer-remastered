@@ -271,9 +271,27 @@ An independent review of the strip (Claude, read-only) asked for five things. Do
 
 ![After the review, old (top) and new (bottom) at 2x on map_0](assets-pilot/on-map-review.png)
 
+### Round 10 (December 2026)
+
+The old strip measured again, pixel by pixel. Its shadow is a flat grey (72,72,72), not black: black
+is the tracks and the gaps. The frame gate had counted that shadow as tank and our black tracks as
+shadow, so the areas and the "widest at 70%" above are wrong, and the tank was in fact too big.
+`check_frames.py` now reads the shadow's colour from the old strip. Changed in the strip:
+
+- a grey shadow, black tracks, near-vertical dark green bands where the old ones are;
+- the gun as a light line over a black one, no antenna, dull crosses, red primer inside the skirts;
+- parts of the sprite alone (`SPRITE` in `panzer_iv.py`): smaller turret skirts, so that the cupola
+  shows, black ends on the hull skirts, louvres. The model for the drawing check is unchanged;
+- a camera per frame (`VIEWS` in `render.py`): the old side view is taken from about 9 degrees, the
+  diagonals from about 20, and those are shorter.
+
+![Old (top) and round 10 (bottom) 1x strips, scaled up 3 times](assets-pilot/compare-round10.png)
+
+![Old (top) and round 10 (bottom) at 2x on map_0](assets-pilot/on-map-round10.png)
+
 ### What's left
 
-- The camouflage halfway between the two settings above.
+- The front is brighter than the old one, and its turret still blends into the hull.
 - A way to ship the new strips: `public/hd/` is generated and ignored, so a made strip needs its
   own place in the repo and a step that copies it there (after `upscale-assets.sh`, which skips
   files that exist).

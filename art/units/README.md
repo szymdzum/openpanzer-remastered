@@ -11,7 +11,7 @@ this folder:
 
 | Command | What it does |
 |---|---|
-| `blender -b -P render.py -- pixel ../../game/resources/units/images/pa131.png out.png` | the strip in the PG2 manner, `out.png` (1x) and `out@2x.png`, in the old strip's palette |
+| `blender -b -P render.py -- pixel ../../game/resources/units/images/pa131.png out.png [renders/]` | the strip in the PG2 manner, `out.png` (1x) and `out@2x.png`, in the old strip's palette |
 | `blender -b -P render.py -- side reference/Panzer_IV_G.png side.png` | the model's side laid over the drawing, and how much they overlap |
 | `blender -b -P render.py -- fit ../../game/resources/units/images/pa131.png` | the camera angle and scale that match the old strip's outline |
 | `blender -b -P render.py -- view view.png 14 200` | a large smooth render from any angle (elevation, turn) |
@@ -22,6 +22,9 @@ this folder:
 | `python3 find_unit.py "Pz IVH"` (or `--icon pa131`) | a unit's strip and the scenarios that start with it on the map |
 | `blender -b -P drawing_profile.py -- ref.png` | a side drawing's outline, column by column, to measure from |
 | `blender -b -P check_frames.py -- OLD.png NEW.png` | the gate: area, foot line, mass per frame against the old strip |
+| `blender -b -P panzer_iv_h.py -- preview/pz4 [hero left front rear top]` | the detailed Panzer IV H in a field; `SAMPLES`, `WIDTH`, or `OUT.blend` for the app |
+| `blender -b -P check_model.py` | the gate for the detailed model: markings on their plates, no part through another, none in the air |
+| `MODEL=detailed blender -b -P render.py -- pixel REF.png out.png` | the strip from the detailed model |
 | `blender -b -P soldier.py -- frame OUT.png germany REF.png 4` | the built (MPFB 2) infantryman, one frame; needs the MPFB extension |
 | `NATION=germany blender -b -P mixamo_soldier.py -- frame OUT.png mixamo/CHAR.fbx mixamo/ANIM.fbx 1 REF.png 4` | the Mixamo infantryman, one frame; the FBX files are downloaded by hand into `mixamo/` |
 | `blender -b -P figure_sheet.py -- OLD NEW NEW@2x OLD NEW NEW@2x OUT.png` | old infantry frame 4 next to new figures |

@@ -1,7 +1,7 @@
 # Render a unit model as a PG2 strip: 9 frames, frame i faces S turned i * 22.5 degrees towards E
 # (0 comes at the viewer, 4 goes right, 8 goes away); the game mirrors them for the other 7 facings.
 #
-#   blender -b -P render.py -- pixel REFERENCE.png OUT.png   the strip in the PG2 manner, 1x and @2x
+#   blender -b -P render.py -- pixel REFERENCE.png OUT.png [RENDERS]   the strip in the PG2 manner, 1x and @2x
 #   blender -b -P render.py -- strip OUT.png [ELEV] [PXM] [SCALE]   a smooth strip (SCALE 2 for @2x)
 #   blender -b -P render.py -- fit REFERENCE.png             the camera angle and scale that match it
 #   blender -b -P render.py -- side DRAWING.png OUT.png [PXM NOSE GROUND]   the side over a scale drawing
@@ -18,6 +18,8 @@ from mathutils import Vector
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import panzer_iv  # noqa: E402
+import panzer_iv_h  # noqa: E402
+from check_frames import shadow_value  # noqa: E402
 
 FRAME_W, FRAME_H = 80, 50
 SUN_TILT = 32  # degrees from straight down
@@ -110,6 +112,74 @@ def stripe_material(colours):
 	return m
 
 
+# The old strip's bands on the side view, measured in metres ahead of the hull's middle
+BANDS = ((-2.95, -2.65), (-1.85, -1.35), (-0.45, 0.35), (1.20, 1.85))
+BAND_LEAN = 0.35  # metres forward per metre up
+
+
+def band_material(colours):
+	# Near-vertical bands at set places along the hull, their edges a little uneven
+	m = node_material("paint", colours[0])
+	nt = m.node_tree
+	def math_node(op, a, b):
+		n = nt.nodes.new("ShaderNodeMath")
+		n.operation = op
+		for i, v in enumerate((a, b)):
+			if isinstance(v, (int, float)):
+				n.inputs[i].default_value = v
+			else:
+				nt.links.new(v, n.inputs[i])
+		return n.outputs[0]
+	coord = nt.nodes.new("ShaderNodeTexCoord")
+	noise = nt.nodes.new("ShaderNodeTexNoise")
+	noise.inputs["Scale"].default_value = 1.1
+	nt.links.new(coord.outputs["Object"], noise.inputs["Vector"])
+	xyz = nt.nodes.new("ShaderNodeSeparateXYZ")
+	nt.links.new(coord.outputs["Object"], xyz.inputs[0])
+	lean = math_node("MULTIPLY", math_node("SUBTRACT", xyz.outputs["Z"], 1.2), BAND_LEAN)
+	wobble = math_node("MULTIPLY", math_node("SUBTRACT", noise.outputs["Fac"], 0.5), 0.9)
+	along = math_node("ADD", math_node("SUBTRACT", xyz.outputs["X"], lean), wobble)
+	ramp = nt.nodes.new("ShaderNodeValToRGB")
+	ramp.color_ramp.interpolation = "CONSTANT"
+	els = ramp.color_ramp.elements
+	els.remove(els[1])
+	els[0].position = 0
+	els[0].color = (*colours[0], 1)
+	for start, end in BANDS:
+		for at, c in ((start, colours[1]), (end, colours[0])):
+			els.new((at + 3) / 6).color = (*c, 1)
+	nt.links.new(math_node("DIVIDE", math_node("ADD", along, 3), 6), ramp.inputs["Fac"])
+	nt.links.new(ramp.outputs["Color"], nt.nodes["Principled BSDF"].inputs["Base Color"])
+	m["coord"] = coord.name
+	return m
+
+
+def flat_material(name, colour):
+	m = bpy.data.materials.new(name)
+	m.use_nodes = True
+	nt = m.node_tree
+	emission = nt.nodes.new("ShaderNodeEmission")
+	emission.inputs["Color"].default_value = (*colour, 1)
+	nt.links.new(emission.outputs[0], nt.nodes["Material Output"].inputs["Surface"])
+	return m
+
+
+def sprite_materials():
+	# Darker than life, as the old strips are: black tracks, dull crosses, primer red
+	return {
+		"paint": band_material([(0.25, 0.245, 0.24), (0.020, 0.032, 0.020)]),
+		"lid": node_material("lid", (0.33, 0.33, 0.33)),
+		"fender": node_material("fender", (0.012, 0.014, 0.012)),
+		"sprocket": node_material("sprocket", (0.20, 0.20, 0.195)),
+		"track": node_material("track", (0.004, 0.004, 0.004)),
+		"running": node_material("running", (0.05, 0.05, 0.047)),
+		"rubber": node_material("rubber", (0.004, 0.004, 0.004)),
+		"rust": node_material("rust", (0.075, 0.018, 0.008)),
+		"black": node_material("black", (0.001, 0.001, 0.001)),
+		"white": node_material("white", (0.30, 0.30, 0.30)),
+	}
+
+
 def materials(palette="grey"):
 	return {
 		"paint": stripe_material(PALETTES[palette]) if palette == "grey" else camo_material(PALETTES[palette]),
@@ -123,7 +193,8 @@ def materials(palette="grey"):
 
 
 def build():
-	m = materials(os.environ.get("PALETTE", "grey"))
+	palette = os.environ.get("PALETTE", "grey")
+	m = sprite_materials() if panzer_iv.SPRITE["on"] and palette == "grey" else materials(palette)
 	root = panzer_iv.build(m)
 	paint = m["paint"]
 	paint.node_tree.nodes[paint["coord"]].object = root
@@ -354,9 +425,14 @@ def blur(c):
 	return sum(p[1 + dy:1 + dy + c.shape[0], 1 + dx:1 + dx + c.shape[1]] for dy in (-1, 0, 1) for dx in (-1, 0, 1)) / 9
 
 
-def pixelate(tank, shadowed, gun, palette, f, line="dark"):
+def nearest(rgb, palette):
+	d = ((rgb[:, :, None, :] - palette[None, None, :, :]) ** 2).sum(axis=3)
+	return palette[d.argmin(axis=2)]
+
+
+def pixelate(tank, shadowed, gun, palette, f, line="dark", shadow_grey=0.0):
 	# One frame in the PG2 manner: hard pixels, the colours of the old sprite's palette, a dark
-	# rim round the silhouette and a solid black shadow
+	# rim round the silhouette and a flat shadow in the old strip's shadow colour
 	rgb, a = downsample(tank, f)
 	_, sa = downsample(shadowed, f)
 	# A low threshold, or the gun and the antenna (thinner than a pixel) break up
@@ -366,61 +442,132 @@ def pixelate(tank, shadowed, gun, palette, f, line="dark"):
 	for dy, dx in ((-1, 0), (1, 0), (0, -1), (0, 1)):
 		inner &= np.roll(np.roll(mask, dy, 0), dx, 1)
 	rgb[mask & ~inner] *= 0.55
-	# Nearest colour of the palette (the PNG renders are already sRGB, like the palette)
-	d = ((rgb[:, :, None, :] - palette[None, None, :, :]) ** 2).sum(axis=3)
+	# The renders are already sRGB, like the palette
 	out = np.zeros(rgb.shape[:2] + (4,))
-	out[..., :3] = palette[d.argmin(axis=2)]
+	out[..., :3] = nearest(rgb, palette)
 	out[..., 3] = mask
-	shadow = (sa > 0.4) & ~mask
-	out[shadow] = (0, 0, 0, 1)
-	# The gun as an unbroken dark line, as the old strips draw it: every pixel it touches
-	# (line="rendered": in the weapon's own shaded colour, for the infantry's light rifles)
+	shadow = sa > 0.4
+	if shadow_grey:
+		# The grey shadows also peep out as the outline's lower half moved right and down
+		px = rgb.shape[0] // FRAME_H
+		low = mask.copy()
+		low[:(np.nonzero(mask.any(axis=1))[0].mean()).astype(int)] = False
+		shadow |= np.roll(np.roll(low, px, 0), 2 * px, 1)
+	shadow &= ~mask
+	out[shadow] = (shadow_grey, shadow_grey, shadow_grey, 1)
+	# The gun as an unbroken line, as the old strips draw it: every pixel it touches
 	grgb, ga = downsample(gun, f)
-	drawn = ga > 0.12
-	if line == "rendered":
-		d = ((np.clip(grgb * 1.15, 0, 1)[:, :, None, :] - palette[None, None, :, :]) ** 2).sum(axis=3)
-		out[drawn, :3] = palette[d.argmin(axis=2)][drawn]
+	drawn = ga > (0.3 if line == "two" else 0.12)
+	if line == "rendered":  # in the weapon's own shaded colour, for the infantry's light rifles
+		out[drawn, :3] = nearest(np.clip(grgb * 1.15, 0, 1), palette)[drawn]
+	elif line == "two":
+		# A light top over a black underside, a dark muzzle brake (flat red in the gun's pass)
+		out[drawn, :3] = nearest(np.full((1, 1, 3), 0.68), palette)[0, 0]
+		under = drawn & ~np.roll(drawn, -1, 0)
+		out[under, :3] = 0
+		out[drawn & (grgb[..., 0] > grgb[..., 1] + 0.3), :3] = nearest(np.full((1, 1, 3), 0.1), palette)[0, 0]
+	elif line == "upright":
+		# Pointing at the viewer or away: one black line, a 1x pixel wide
+		width = rgb.shape[0] // FRAME_H
+		columns = np.nonzero(drawn.any(axis=0))[0]
+		middle = (columns.min() + columns.max() + 1 - width) // 2 + 1 if len(columns) else 0
+		thin = np.zeros_like(drawn)
+		thin[:, middle:middle + width] = drawn[:, middle:middle + width]
+		drawn = thin
+		out[drawn, :3] = 0
 	else:
-		out[drawn, :3] = palette[((palette - 0.2) ** 2).sum(axis=1).argmin()]
+		out[drawn, :3] = nearest(np.full((1, 1, 3), 0.2), palette)[0, 0]
 	out[drawn, 3] = 1
 	return out
 
 
-def pixel(reference, out, elev=22.5, pxm=7.6, squash=0.85, widen=1.08, render_scale=8):
-	# Render big, then pixelate to the 1x strip and to the @2x strip, in the old strip's colours
-	ref = load_rgba(reference)
-	opaque = ref[..., 3] > 0.5
-	palette = np.unique(np.round(ref[opaque][:, :3] * 255), axis=0) / 255
+GUN_PARTS = ("gun", "gun_sleeve", "gun_collar", "muzzle_brake")
+GUN_THICKER = 1.25
+
+
+def build_detailed():
+	# panzer_iv_h.py in the old strip's colours, without what is only noise at 50 pixels
+	m = sprite_materials()
+	m.update(gear=m["sprocket"], steel=m["running"], gunmetal=m["black"], cross=m["black"])
+	root = panzer_iv_h.build(m, cross=True)
+	for ob in list(root.children):
+		if ob.name.startswith(("aerial", "number", "tow_cable")):
+			bpy.data.objects.remove(ob)
+		elif ob.name in (*GUN_PARTS, "bore"):
+			ob.scale = (1, GUN_THICKER, GUN_THICKER)
+			ob.location.z = panzer_iv_h.GUN_Z * (1 - GUN_THICKER)
+	return root
+
+
+# The old strip isn't one projection: its side view is taken from lower down than the diagonals, which
+# are shorter. Per frame: the hull's length, the camera's degrees above the ground, the height, and
+# how many 1x pixels lower the tank stands in the frame
+VIEWS = (
+	(1.0, 22.5, 1.0, 0.5), (0.79, 22.5, 0.97, 0.5), (0.97, 20, 0.98, 0), (0.98, 16, 1.03, 1.5), (1.10, 9, 1.0, 1),
+	(1.01, 17, 1.03, 1.5), (0.94, 21, 1.0, 0), (0.84, 22.5, 0.98, 0), (0.88, 20, 0.93, 0),
+)
+
+
+def render_passes(folder, pxm, widen, render_scale):
+	# s0-8: with the shadow, t0-8: the tank alone, g0-8: the gun where the tank doesn't hide it
 	reset()
 	global SUN_TILT
 	SUN_TILT = 25  # a high sun: a bright roof over darker sides, as on the old sprites
-	panzer_iv.THICKEN.update(gun=1.6, antenna=5, cross=1.5)
-	root = build()
-	# The PG2 sprites are squatter than the real vehicle: wider and longer for their height
-	root.scale = (1, widen, squash)
-	camera(elev, pxm, render_scale)
+	panzer_iv.THICKEN.update(gun=1.3, antenna=0, cross=1.5)
+	panzer_iv.SPRITE["on"] = True
+	root = build_detailed() if os.environ.get("MODEL") == "detailed" else build()
 	lights()
+	bpy.data.objects["sun"].data.energy = 4.4
+	bpy.context.scene.world.node_tree.nodes["Background"].inputs["Strength"].default_value = 0.6
 	plane = ground()
 	sc = bpy.context.scene
 	cycles(sc, render_scale)
 	sc.render.use_freestyle = False
-	sc.cycles.samples = 48
-	tmp = tempfile.mkdtemp()
-	render_frames(root, lambda i: os.path.join(tmp, f"s{i}.png"))
+	# 64 rendered pixels make one of the strip's: few samples are enough
+	sc.cycles.samples = 16
+	sc.cycles.use_denoising = False
+	sc.render.use_persistent_data = True
+
+	def frames(prefix):
+		for i in range(9):
+			length, elev, height, down = VIEWS[i]
+			camera(elev, pxm, render_scale).data.shift_y += down / FRAME_W
+			root.scale = (length, widen, height)
+			face(root, i)
+			sc.render.filepath = os.path.join(folder, f"{prefix}{i}.png")
+			bpy.ops.render.render(write_still=True)
+
+	frames("s")
 	plane.hide_render = True
-	render_frames(root, lambda i: os.path.join(tmp, f"t{i}.png"))
-	# The gun alone, the rest of the tank held out: where it shows, not where the turret hides it
-	gun_parts = ("gun", "gun_sleeve", "gun_collar", "muzzle_brake")
+	frames("t")
+	barrel, brake = flat_material("gun_flat", (1, 1, 1)), flat_material("brake_flat", (1, 0, 0))
 	for ob in root.children:
-		ob.is_holdout = ob.name not in gun_parts
-	render_frames(root, lambda i: os.path.join(tmp, f"g{i}.png"))
+		ob.is_holdout = ob.name not in GUN_PARTS
+		if ob.name in GUN_PARTS:
+			ob.data.materials[0] = brake if ob.name == "muzzle_brake" else barrel
+	frames("g")
+
+
+def pixel(reference, out, renders=None, pxm=7.0, widen=1.05, render_scale=8):
+	# Render big, then pixelate to the 1x strip and to the @2x strip, in the old strip's colours.
+	# With a renders folder, the passes are kept there and used again: delete it after a model change
+	ref = load_rgba(reference)
+	shadow_grey = shadow_value(ref)
+	opaque = ref[..., 3] > 0.5
+	palette = np.unique(np.round(ref[opaque][:, :3] * 255), axis=0) / 255
+	if shadow_grey:  # the shadow's grey belongs to the shadow alone
+		palette = palette[np.abs(palette - shadow_grey).max(axis=1) > 0.004]
+	folder = renders or tempfile.mkdtemp()
+	os.makedirs(folder, exist_ok=True)
+	if not os.path.exists(os.path.join(folder, "g8.png")):
+		render_passes(folder, pxm, widen, render_scale)
 	for scale in (1, 2):
 		frames = []
 		for i in range(9):
-			t = load_rgba(os.path.join(tmp, f"t{i}.png"))
-			s_ = load_rgba(os.path.join(tmp, f"s{i}.png"))
-			g = load_rgba(os.path.join(tmp, f"g{i}.png"))
-			frames.append(pixelate(t, s_, g, palette, render_scale // scale))
+			t, s_, g = (load_rgba(os.path.join(folder, f"{p}{i}.png")) for p in "tsg")
+			# Seen from the front and from behind, the gun is a short upright line
+			line = "upright" if i in (0, 8) else "two"
+			frames.append(pixelate(t, s_, g, palette, render_scale // scale, line, shadow_grey))
 		path = out.replace(".png", "@2x.png") if scale == 2 else out
 		pack(frames, path, scale)
 		print("wrote", path)
@@ -450,7 +597,7 @@ def scene(out, elev=22.5, pxm=7.2):
 if __name__ == "__main__":
 	args = sys.argv[sys.argv.index("--") + 1:]
 	if args[0] == "pixel":
-		pixel(os.path.abspath(args[1]), os.path.abspath(args[2]))
+		pixel(*(os.path.abspath(x) for x in args[1:4]))
 	elif args[0] == "scene":
 		scene(os.path.abspath(args[1]))
 	elif args[0] == "side":
