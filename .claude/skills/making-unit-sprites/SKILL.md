@@ -71,18 +71,20 @@ restart wipes.
 
 ### 6. Pixel strip
 
-`render.py pixel` renders 8× larger and cuts it down: the old strip's palette, a dark rim, a solid
-black shadow, the gun from its own render pass as an unbroken line. Match the old strip, not the
+`render.py pixel` renders 8× larger and cuts it down: the old strip's palette, a dark rim, a flat
+shadow in the old strip's own colour (grey or black, read from it), the gun from its own render pass as an unbroken line. Match the old strip, not the
 real vehicle: the old sprites are squatter and heavier at the bottom. The knobs, in `pixel()` and
 at the top of `render.py`:
 
 | Knob | Panzer IV value | What it does |
 |---|---|---|
-| `elev` | 22.5 | camera degrees above the ground (from `render.py fit`) |
-| `pxm` | 7.6 | pixels per metre at 1x |
-| `squash`, `widen` | 0.85, 1.08 | the model's height and width in the projection only |
+| `VIEWS` | per frame | the hull's length, the camera's degrees above the ground, the height, px down |
+| `pxm` | 7.0 | pixels per metre at 1x |
+| `widen` | 1.05 | the model's width in the projection only |
 | `CENTRE` | (39, 29.5) | where the vehicle's middle lands in the 80×50 frame |
-| `THICKEN` (model) | gun 1.6, antenna 5 | thin parts drawn thicker than real |
+| `BANDS` | 4 bands | where the camouflage bands run along the hull |
+| `SPRITE` (model) | on | the parts only the sprite has |
+| `THICKEN` (model) | gun 1.3, antenna 0 (none) | thin parts drawn thicker than real |
 
 A new unit needs its own model module; `render.py` imports `panzer_iv` today, so generalise that
 import (a `--model` argument) rather than copying `render.py`.
@@ -139,7 +141,7 @@ worktree in `../openpanzer-wt/`, staged by path, a pull request with auto-merge.
 ## Rules learnt the hard way
 
 - **One Blender render at a time.** Four at once, on top of the test suites, crashed the laptop.
-  Renders take about 4 minutes a strip (Cycles on the GPU); run them in the background and wait.
+  A Panzer IV strip takes about half a minute (Cycles on the GPU, 16 samples).
 - **Assets and licences.** Mixamo FBX files go in `art/units/mixamo/` (ignored): their terms allow
   the characters in games but not sharing the raw files. They exist only on the machine they were
   downloaded to (`find ~/Developer/openpanzer-wt -path '*art/units/mixamo/*.fbx'`). Record the licence and credit of every

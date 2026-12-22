@@ -32,6 +32,13 @@ SKIRT_Y, SKIRT_Z, SKIRT_D = 1.62, (0.60, 1.68), (0.95, 5.45)
 # strips draw them as a clear line. render.py sets this for the pixel strips.
 THICKEN = {"gun": 1.0, "antenna": 1.0, "cross": 1.0}
 TURRET_SKIRT_Y, TURRET_SKIRT_D = 1.33, (2.05, 4.85)
+# What the old strip draws and the real tank hasn't (render.py turns it on for the pixel strips):
+# smaller turret skirts, so that the turret reads apart from the hull and the cupola above them;
+# lower hull skirts with black posts at their ends; red primer inside the skirts; black between the
+# tracks; a dark engine deck
+SPRITE = {"on": False, "post": 0.13}
+SPRITE_TURRET_SKIRT = {"y": 1.08, "d": (2.05, 4.60), "top": 2.18}
+SPRITE_SKIRT_Z = (0.60, 1.54)
 
 
 def X(d):
@@ -154,7 +161,7 @@ def hull(m):
 	# The fenders over the tracks, bent down at both ends
 	for s in (-1, 1):
 		y0, y1 = sorted((s * (LOWER_Y - 0.02), s * FENDER_Y))
-		parts.append(side_prism(f"fender_{s}", [(0.05, 1.05), (0.30, 1.17), (5.62, 1.17), (5.80, 1.05), (5.80, 1.09), (5.62, 1.21), (0.30, 1.21), (0.05, 1.09)], y0, y1, m["paint"]))
+		parts.append(side_prism(f"fender_{s}", [(0.05, 1.05), (0.30, 1.17), (5.62, 1.17), (5.80, 1.05), (5.80, 1.09), (5.62, 1.21), (0.30, 1.21), (0.05, 1.09)], y0, y1, m.get("fender", m["paint"])))
 	# The superstructure and the engine deck, one long box with a slightly lower rear
 	parts.append(side_prism("superstructure", [
 		(FRONT_PLATE, 1.20), (5.52, 1.20), (5.38, ENGINE_Z), (4.20, ENGINE_Z), (4.05, SUPER_Z), (FRONT_PLATE + 0.06, SUPER_Z), (FRONT_PLATE, SUPER_Z - 0.06)],
@@ -175,7 +182,8 @@ def hull(m):
 	parts.append(box("hatch_r", (4.45, 5.25), (-0.85, -0.10), (ENGINE_Z - 0.02, ENGINE_Z + 0.03), m["paint"]))
 	parts.append(cylinder("muffler", 0.12, 0.80, (5.70, -0.40, 1.19), "y", m["rust"], 14))
 	parts.append(cylinder("aux_muffler", 0.06, 0.45, (5.80, 0.45, 1.02), "y", m["rust"], 10))
-	parts.append(cylinder("antenna", 0.012 * THICKEN["antenna"], 1.2, (5.30, -1.0, ENGINE_Z + 0.6), "z", m["black"], 6))
+	if THICKEN["antenna"]:
+		parts.append(cylinder("antenna", 0.012 * THICKEN["antenna"], 1.2, (5.30, -1.0, ENGINE_Z + 0.6), "z", m["black"], 6))
 	return parts
 
 
@@ -193,7 +201,7 @@ def turret(m):
 	parts.append(box("bustle", (d1 - 0.05, BUSTLE_D), (o - BUSTLE_Y, o + BUSTLE_Y), (z0 + 0.05, z1 - 0.03), m["paint"]))
 	# The commander's cupola at the back, its open hatch lid and the roof vent
 	parts.append(cylinder("cupola", 0.38, 0.26, (3.53, o + 0.30, z1 + 0.13), "z", m["paint"], 24))
-	parts.append(cylinder("cupola_lid", 0.30, 0.04, (3.53, o + 0.30, z1 + 0.28), "z", m["paint"], 24))
+	parts.append(cylinder("cupola_lid", 0.30, 0.04, (3.53, o + 0.30, z1 + 0.28), "z", m.get("lid", m["paint"]), 24))
 	parts.append(box("roof_vent", (2.70, 2.95), (o - 0.35, o - 0.10), (z1, z1 + 0.10), m["paint"]))
 	# The mantlet, the coaxial machine gun, and the long 7.5 cm KwK 40 L/48: collar, sleeve, barrel, muzzle brake
 	parts.append(box("mantlet", (1.95, d0 + 0.05), (o - 0.36, o + 0.36), (GUN_Z - 0.24, GUN_Z + 0.20), m["paint"]))
@@ -206,6 +214,35 @@ def turret(m):
 	return parts
 
 
+def turret_skirt():
+	if SPRITE["on"]:
+		return SPRITE_TURRET_SKIRT
+	return {"y": TURRET_SKIRT_Y, "d": TURRET_SKIRT_D, "top": TURRET_Z[1] + 0.02}
+
+
+def skirt_z():
+	return SPRITE_SKIRT_Z if SPRITE["on"] else SKIRT_Z
+
+
+def sprite_parts(m):
+	parts = [box("belly_gap", (0.50, 5.80), (-LOWER_Y, LOWER_Y), (0.28, 0.50), m["black"])]
+	post, ts, zs = SPRITE["post"], turret_skirt(), skirt_z()
+	for s in (-1, 1):
+		y = sorted((s * (SKIRT_Y - post / 2), s * (SKIRT_Y + post / 2)))
+		parts.append(box(f"post_front_{s}", (SKIRT_D[0] - 0.08, SKIRT_D[0]), y, zs, m["black"]))
+		parts.append(box(f"post_rear_{s}", (SKIRT_D[1], SKIRT_D[1] + 0.08), y, zs, m["black"]))
+		inner = s * (SKIRT_Y - 0.03)
+		parts.append(box(f"primer_{s}", SKIRT_D, sorted((inner, inner - s * 0.01)), zs, m["rust"]))
+		inner = TURRET_OFF + s * (ts["y"] - 0.03)
+		parts.append(box(f"turret_primer_{s}", (ts["d"][0] + 0.40, ts["d"][1] - 0.28),
+			sorted((inner, inner - s * 0.01)), (TURRET_Z[0] + 0.02, ts["top"] + 0.01), m["rust"]))
+		# The louvres over the radiators
+		for i in range(3):
+			d = 4.42 + i * 0.32
+			parts.append(box(f"louvre_{s}_{i}", (d, d + 0.17), sorted((s * 0.12, s * 0.95)), (ENGINE_Z, ENGINE_Z + 0.05), m["black"]))
+	return parts
+
+
 def skirts(m):
 	parts = []
 	o = TURRET_OFF
@@ -215,13 +252,13 @@ def skirts(m):
 	for s in (-1, 1):
 		for i in range(6):
 			y = s * (SKIRT_Y + (0.012 if i % 2 else 0))
-			parts.append(plate(f"skirt_{s}_{i}", (sd0 + i * width - 0.02, y), (sd0 + (i + 1) * width + 0.02, y), *SKIRT_Z, m["paint"]))
-		parts.append(plate(f"skirt_front_{s}", (sd0 - 0.32, s * (SKIRT_Y - 0.24)), (sd0, s * SKIRT_Y), *SKIRT_Z, m["paint"]))
-		parts.append(box(f"skirt_rail_{s}", (sd0, sd1), sorted((s * (SKIRT_Y - 0.05), s * SKIRT_Y)), (SKIRT_Z[1] - 0.03, SKIRT_Z[1] + 0.01), m["paint"]))
+			parts.append(plate(f"skirt_{s}_{i}", (sd0 + i * width - 0.02, y), (sd0 + (i + 1) * width + 0.02, y), *skirt_z(), m["paint"]))
+		parts.append(plate(f"skirt_front_{s}", (sd0 - 0.32, s * (SKIRT_Y - 0.24)), (sd0, s * SKIRT_Y), *skirt_z(), m["paint"]))
+		parts.append(box(f"skirt_rail_{s}", (sd0, sd1), sorted((s * (SKIRT_Y - 0.05), s * SKIRT_Y)), (skirt_z()[1] - 0.03, skirt_z()[1] + 0.01), m["paint"]))
 	# Turret Schürzen: a box round the turret and its bin, open in front, the front corners angled in
-	td0, td1 = TURRET_SKIRT_D
-	tz0, tz1 = TURRET_Z[0] + 0.02, TURRET_Z[1] + 0.02
-	ty = TURRET_SKIRT_Y
+	td0, td1 = turret_skirt()["d"]
+	tz0, tz1 = TURRET_Z[0] + 0.02, turret_skirt()["top"]
+	ty = turret_skirt()["y"]
 	ring = [(td0, o - 0.62), (td0 + 0.35, o - ty), (td1 - 0.25, o - ty), (td1, o - ty + 0.25), (td1, o + ty - 0.25), (td1 - 0.25, o + ty), (td0 + 0.35, o + ty), (td0, o + 0.62)]
 	for i in range(len(ring) - 1):
 		parts.append(plate(f"turret_skirt_{i}", ring[i], ring[i + 1], tz0, tz1, m["paint"]))
@@ -259,7 +296,7 @@ def running_gear(m):
 			parts.append(cylinder(f"hub_{s}_{i}", 0.09, TRACK_W * 0.96, (d, yc, WHEEL_R + 0.075), "y", m["running"], 10))
 		for i, d in enumerate(ROLLERS_D):
 			parts.append(cylinder(f"roller_{s}_{i}", 0.11, 0.18, (d, s * (TRACK_Y + 0.05), 0.92), "y", m["running"], 12))
-		parts.append(cylinder(f"sprocket_{s}", SPROCKET[2], TRACK_W + 0.04, (SPROCKET[0], yc, SPROCKET[1]), "y", m["running"], 20))
+		parts.append(cylinder(f"sprocket_{s}", SPROCKET[2], TRACK_W + 0.04, (SPROCKET[0], yc, SPROCKET[1]), "y", m.get("sprocket", m["running"]), 20))
 		parts.append(cylinder(f"sprocket_hub_{s}", 0.16, TRACK_W + 0.14, (SPROCKET[0], yc, SPROCKET[1]), "y", m["running"], 12))
 		parts.append(cylinder(f"idler_{s}", IDLER[2], TRACK_W + 0.04, (IDLER[0], yc, IDLER[1]), "y", m["running"], 20))
 	return parts
@@ -270,7 +307,9 @@ def build(m):
 	# Balkenkreuze on the hull skirts and on the turret skirts
 	for s in (-1, 1):
 		parts += cross_marking(f"cross_skirt_{s}", 3.10, s * (SKIRT_Y + 0.012), 1.18, s, 0.55 * THICKEN["cross"], m)
-		parts += cross_marking(f"cross_turret_{s}", 4.25, s * TURRET_SKIRT_Y + TURRET_OFF, (TURRET_Z[0] + TURRET_Z[1]) / 2 + 0.02, s, 0.36 * min(THICKEN["cross"], 1.6), m)
+		parts += cross_marking(f"cross_turret_{s}", 4.25, s * turret_skirt()["y"] + TURRET_OFF, (TURRET_Z[0] + TURRET_Z[1]) / 2 + 0.02, s, 0.36 * min(THICKEN["cross"], 1.6), m)
+	if SPRITE["on"]:
+		parts += sprite_parts(m)
 	for ob in parts:
 		if ob.name in ("lower_hull", "superstructure", "turret", "bustle", "mantlet", "glacis"):
 			bevel(ob, 0.02)
