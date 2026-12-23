@@ -6,6 +6,7 @@ import os
 import sys
 
 import bpy
+from mathutils import Vector
 from mathutils.bvhtree import BVHTree
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -18,7 +19,8 @@ APART = (
 	("track_", "tyres_"), ("track_", "springs_"), ("wheels_", "fender_"), ("tyres_", "fender_"), ("tyres_", "springs_"), ("tyres_", "tub"),
 	("turret_skirt_", "bin"), ("turret_skirt_", "turret_doors"), ("turret_skirt_", "cupola"), ("turret_skirt_", "superstructure"),
 	("turret_skirt_", "mantlet"), ("turret_skirt_", "deck_"), ("turret_skirt_", "aerial"), ("turret_skirt_", "skirt_"), ("bin", "superstructure"), ("bin", "deck_"),
-	("gun", "superstructure"), ("gun", "deck_"), ("tow_cable", "mufflers"), ("mufflers", "fender_"), ("turret_doors", "turret_ring"),
+	("gun", "superstructure"), ("gun", "deck_"), ("tow_cable", "mufflers"), ("tow_cable", "superstructure"), ("tow_cable", "spare_"), ("tow_cable", "turret_skirt_"), ("mufflers", "tow_hook_"), ("mufflers", "superstructure"),
+	("tensioner_", "track_"), ("tensioner_", "mufflers"), ("tensioner_", "fender_"), ("tow_hook_", "fender_"), ("tow_hook_", "track_"), ("rear_shelf", "track_"), ("rear_shelf", "mufflers"), ("coupling_pin", "mufflers"), ("mufflers", "fender_"), ("turret_doors", "turret_ring"),
 	("mg", "spare_"), ("headlight", "skirt_"), ("headlight", "superstructure"), ("aerial", "skirt_"), ("fender_boxes", "skirt_"), ("fender_boxes", "track_"),
 	("spare_wheels", "skirt_"), ("spare_tyres", "skirt_"), ("spare_tyres", "turret_skirt_"), ("spare_tyres", "superstructure"), ("tools", "skirt_"), ("spare_links", "mg"), ("aa_rail", "turret_skirt_"),
 )
@@ -67,17 +69,19 @@ def main():
 		if not name.startswith(("cross_", "number_")):
 			continue
 		side = 1 if "_1" in name and "_-1" not in name else -1
-		plates = [p for n, p in parts.items() if n.startswith(f"skirt_{side}_" if name.startswith("cross") else f"turret_skirt_{side}")]
+		plates = [p for n, p in parts.items() if n.startswith(f"skirt_{side}_" if name.startswith("cross") else "turret_skirt_") and "front" not in n and "fittings" not in n]
 		off = 0
-		x = [v.x for v in verts]
-		z = [v.z for v in verts]
-		mx, mz = (min(x) + max(x)) / 2, (min(z) + max(z)) / 2
+		middle = sum(verts, Vector()) / len(verts)
 		for v in verts:
 			# Each point, pushed EDGE outwards from the marking's middle, must still have a plate behind it
-			p = v.copy()
-			p.x += EDGE if v.x > mx else -EDGE
-			p.z += EDGE if v.z > mz else -EDGE
-			if not any((h := plate[1].ray_cast(p, (0, -side, 0), LIFT))[0] is not None for plate in plates):
+			near = min((h for p in plates if (h := p[1].find_nearest(v, 0.1))[0] is not None), key=lambda h: h[3], default=None)
+			if near is None:
+				off += 1
+				continue
+			behind = (near[0] - v).normalized()
+			across = Vector((0, 0, 1)).cross(behind).normalized()
+			p = v + across * (EDGE if (v - middle).dot(across) > 0 else -EDGE) + Vector((0, 0, EDGE if v.z > middle.z else -EDGE))
+			if not any(plate[1].ray_cast(p, behind, LIFT)[0] is not None for plate in plates):
 				off += 1
 		if off:
 			bad.append(f"{name}: {off} of {len(verts)} points off its plate")

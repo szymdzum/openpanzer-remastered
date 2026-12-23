@@ -321,7 +321,7 @@ def tank_mg(at, out, length):
 # ---- hull
 
 def hull(m):
-	tub = Mesh().prism([(0.02, 0.93), (0.95, 1.235), (5.42, 1.235), (5.56, 1.05), (5.60, 0.62), (5.25, 0.41), (0.62, 0.41), (0.16, 0.56)], -0.92, 0.92)
+	tub = Mesh().prism([(0.02, 0.93), (0.95, 1.235), (5.32, 1.235), (5.32, 0.62), (5.16, 0.41), (0.62, 0.41), (0.16, 0.56)], -0.92, 0.92)
 	tub.make("tub", m["paint"], 0.014)
 	# The superstructure overhangs the tracks; the engine deck falls a little to the rear
 	Mesh().prism([(1.03, 1.225), (1.10, 1.62), (1.13, 1.655), (4.02, 1.655), (4.02, 1.225)], -1.13, 1.13).make("superstructure", m["paint"], 0.014)
@@ -351,7 +351,9 @@ def hull(m):
 		y0, y1 = sorted((s * 0.90, s * 1.456))
 		mud = Mesh().prism([(0.42, 1.215), (5.40, 1.215), (5.40, 1.200), (0.42, 1.200)], y0, y1)
 		mud.prism([(0.42, 1.215), (0.22, 1.14), (0.02, 0.93), (0.035, 0.92), (0.23, 1.125), (0.42, 1.200)], y0, y1)
-		mud.prism([(5.40, 1.215), (5.86, 0.95), (5.85, 0.937), (5.40, 1.200)], y0, y1)
+		mud.prism([(5.40, 1.215), (5.89, 0.933), (5.88, 0.920), (5.40, 1.200)], y0, y1)
+		for y in (0.905, 1.451):  # the rear flap's edges are folded down
+			mud.prism([(5.41, 1.205), (5.885, 0.930), (5.872, 0.905), (5.41, 1.168)], s * y - 0.005, s * y + 0.005)
 		lip = sorted((s * 1.446, s * 1.456))
 		mud.prism([(0.42, 1.205), (0.225, 1.13), (0.025, 0.925), (0.010, 0.895), (0.05, 0.895), (0.24, 1.07), (0.42, 1.150)], *lip)
 		mud.box((0.008, 0.030), (y0, y1), (0.905, 0.935))
@@ -458,20 +460,7 @@ def hull(m):
 	holes.make("grille_holes", m["black"])
 	slats.make("grille_slats", m["paint"])
 
-	# The rear: the big muffler with its pipe, the small one, the tow coupling, the cables
-	muffler = Mesh().lathe([(-0.60, 0.0001), (-0.60, 0.12), (-0.57, 0.155), (-0.30, 0.160), (-0.295, 0.168), (-0.27, 0.168), (-0.265, 0.160), (0.265, 0.160), (0.27, 0.168), (0.295, 0.168), (0.30, 0.160), (0.57, 0.155), (0.60, 0.12), (0.60, 0.0001)], P(5.74, -0.18, 0.98), (0, 1, 0), 36)
-	a = P(5.78, -0.30, 1.10)
-	muffler.rod(a, a + Vector((-0.10, 0, 0.17)), 0.050, 18)
-	muffler.lathe([(-0.16, 0.0001), (-0.16, 0.075), (0.16, 0.075), (0.16, 0.0001)], P(5.70, 0.64, 0.98), (0, 1, 0), 24)
-	muffler.make("mufflers", m["rust"], smooth=True)
-	rear = Mesh()
-	for y in (-0.56, 0.20):
-		rear.box((5.56, 5.76), (y - 0.02, y + 0.02), (0.78, 0.98))
-	rear.box((5.56, 5.78), (-0.14, 0.14), (0.56, 0.70)).rod(P(5.76, 0, 0.52), P(5.76, 0, 0.74), 0.028)
-	rear.bolts([P(5.385 + (1.60 - z) * 0.133, y, z) for z, w in ((1.55, 1.05), (1.29, 0.90)) for y in np.linspace(-w, w, 9)], (-1, 0, 0.13), 0.012, 0.01)
-	rear.box((5.40, 5.47), (0.72, 0.98), (1.30, 1.46))
-	rear.make("rear_fittings", m["paint"], 0.004)
-	tube("tow_cable", [P(5.445, y, z) for y, z in ((-0.98, 1.50), (-0.95, 1.32), (-0.55, 1.27), (0.0, 1.30), (0.45, 1.28), (0.60, 1.45), (0.40, 1.52))], 0.014, m["steel"])
+	rear(m)
 	# The aerial on the left rear corner, on its rubber foot
 	foot = P(5.15, 1.04, 1.60)
 	Mesh().lathe([(0, 0.045), (0.03, 0.045), (0.05, 0.026), (0.15, 0.018), (0.16, 0.0001)], foot, (0, 0, 1), 16).make("aerial_foot", m["rubber"], smooth=True)
@@ -489,6 +478,180 @@ def hull(m):
 	tools = Mesh().rod(P(3.15, -1.36, 1.245), P(4.25, -1.36, 1.245), 0.016, 10).rod(P(3.3, -1.30, 1.245), P(4.4, -1.30, 1.245), 0.012, 10)
 	tools.box((3.35, 3.75), (-1.26, -1.16), (1.215, 1.31)).rod(P(3.80, -1.21, 1.27), P(4.05, -1.21, 1.27), 0.05, 16)
 	tools.make("tools", m["steel"], smooth=True)
+
+
+def rear(m):
+	# Everything under and on the rear plate, measured from the factory's rear view (Spielberger, p. 55),
+	# with the shapes from the tanks in Bovington, Thun and Sofia
+	back = 5.32  # the tub's rear plate, set in under the superstructure
+	plate = lambda z: 5.43 - (z - 1.225) * 0.133
+	def sheet_of(mesh, outline, z0, z1):
+		mesh.loft([(d, y, z0) for d, y in outline], [(d, y, z1) for d, y in outline])
+	def arc(mesh, d, z, y0, y1, r0, r1, start, sweep, n=24):
+		# A bent bar round the axis (d, z): angles in degrees from the top, positive to the front
+		ring = [(y0, r0), (y0, r1), (y1, r1), (y1, r0)]
+		at = lambda t: [P(d - math.sin(t) * r, y, z + math.cos(t) * r) for y, r in ring]
+		turns = [math.radians(start + sweep * i / n) for i in range(n + 1)]
+		pts = [q for t in turns for q in at(t)]
+		mesh.add(pts, [(0, 1, 2, 3), tuple(4 * n + i for i in (3, 2, 1, 0))]
+			+ [(4 * i + k, 4 * i + (k + 1) % 4, 4 * i + 4 + (k + 1) % 4, 4 * i + 4 + k) for i in range(n) for k in range(4)])
+
+	# The main engine's muffler lies in two cradles, held by straps; its outlet is an open pipe
+	d, z, r = 5.50, 1.055, 0.160
+	dome = [(0.0, 0.0001), (0.004, 0.07), (0.016, 0.125), (0.034, 0.152), (0.055, r)]
+	body = [(-0.77 + a, q) for a, q in dome] + [(0.27 - a, q) for a, q in dome[::-1]]
+	muffler = Mesh().lathe(body, P(d, 0, z), (0, 1, 0), 48)
+	for y in (-0.70, 0.20):  # the welded end seams
+		muffler.lathe([(-0.005, r - 0.002), (-0.003, r + 0.003), (0.003, r + 0.003), (0.005, r - 0.002)], P(d, y, z), (0, 1, 0), 48)
+	for y in (-0.50, 0.05):  # from the engine, through the hull
+		muffler.rod(P(back - 0.01, y, z), P(d, y, z), 0.045, 18)
+	up = Vector((-0.42, 0.34, 0.84)).normalized()
+	foot = P(d + 0.06, -0.20, z + 0.10)
+	muffler.lathe([(0, 0.046), (0.165, 0.046), (0.165, 0.040), (0.02, 0.040), (0.02, 0.0001)], foot, up, 28)
+	# The generator engine's muffler: a flat drum with flanged ends, its pipe on the outer side
+	def drum(grow, y0, y1):
+		half = [(0.075 * math.cos(t), 0.040 + 0.075 * math.sin(t)) for t in np.linspace(0, math.pi, 9)]
+		shape = half + [(-a, -b) for a, b in half]
+		muffler.prism([(5.445 + a * (1 + grow / 0.075), 0.985 + b * (1 + grow / 0.115)) for a, b in shape], y0, y1)
+	drum(0, 0.35, 0.63)
+	drum(0.009, 0.345, 0.357)
+	drum(0.009, 0.623, 0.635)
+	muffler.rod(P(5.445, 0.63, 0.985), P(5.445, 0.76, 0.985), 0.024, 18).rod(P(5.445, 0.655, 0.985), P(5.445, 0.685, 0.985), 0.038, 6)
+	muffler.rod(P(back - 0.01, 0.745, 0.985), P(5.46, 0.745, 0.985), 0.030, 18)
+	muffler.make("mufflers", m["rust"], smooth=True)
+	Mesh().lathe([(0.021, 0.0001), (0.021, 0.0395), (0.024, 0.0395), (0.024, 0.0001)], foot, up, 24).make("muffler_mouth", m["black"])
+
+	fit = Mesh()
+	for y0, y1 in ((0.07, 0.19), (-0.63, -0.49)):
+		arc(fit, d, z, y0, y1, r + 0.001, r + 0.007, 108, 144)
+		fit.prism([(5.38, 0.812), (5.56, 0.812), (5.53, 0.900), (5.42, 0.900)], y0 + 0.02, y1 - 0.02)
+	for y in (0.0, -0.735):
+		arc(fit, d, z, y - 0.012, y + 0.012, r + 0.0005, r + 0.0045, -190, 325, 52)
+		fit.box((back, 5.42), (y - 0.012, y + 0.012), (1.186, 1.192)).box((5.468, 5.473), (y - 0.012, y + 0.012), (0.806, 0.897))
+	for y in (0.42, 0.56):
+		fit.prism([(5.445 + a, 0.985 + b) for a, b in ((-0.083, -0.045), (-0.055, -0.108), (0, -0.124), (0.055, -0.108), (0.083, -0.045), (0.083, 0.045), (0.055, 0.108), (0, 0.124), (-0.055, 0.108), (-0.083, 0.045))], y - 0.009, y + 0.009)
+		fit.box((back, 5.445), (y - 0.009, y + 0.009), (1.100, 1.106)).box((5.44, 5.446), (y - 0.009, y + 0.009), (0.806, 0.870))
+	fit.make("muffler_straps", m["paint"], 0.0015, segments=1)
+
+	# The shelf under the mufflers, the ribs and the coupling's two plates below it
+	work = Mesh()
+	sheet_of(work, [(5.30, 0.90), (5.56, 0.90), (5.56, 0.52), (5.48, 0.38), (5.48, -0.35), (5.61, -0.47), (5.61, -0.80), (5.54, -0.90), (5.30, -0.90)], 0.800, 0.812)
+	sheet_of(work, [(5.18, 0.88), (5.40, 0.88), (5.40, 0.62), (5.52, 0.36), (5.57, 0.14), (5.57, -0.14), (5.52, -0.36), (5.40, -0.62), (5.40, -0.88), (5.18, -0.88)], 0.480, 0.494)
+	sheet_of(work, [(5.28, 0.37), (5.50, 0.37), (5.55, 0.14), (5.55, -0.14), (5.50, -0.35), (5.28, -0.35)], 0.562, 0.576)
+	for y in (0.365, -0.345):
+		work.prism([(5.20, 0.488), (5.49, 0.488), (5.46, 0.80), (5.31, 0.80)], y - 0.006, y + 0.006)
+	for y in (0.14, -0.12):
+		work.box((5.26, 5.53), (y - 0.006, y + 0.006), (0.488, 0.565))
+	# The inspection covers in the lower plate
+	for y, q in ((0.285, 0.066), (-0.14, 0.054)):
+		work.lathe([(0, q), (0.010, q), (0.013, q - 0.006), (0.013, 0.0001)], P(back, y, 0.675), (-1, 0, 0), 28)
+		work.bolts([P(back + 0.010, y + math.cos(t) * (q - 0.014), 0.675 + math.sin(t) * (q - 0.014)) for t in np.linspace(0, 2 * math.pi, 6, endpoint=False)], (-1, 0, 0), 0.007, 0.007)
+	work.bolts([P(back, y, 0.76) for y in np.linspace(-0.62, 0.62, 9)] + [P(back, y, 1.19) for y in np.linspace(-0.84, 0.84, 8)], (-1, 0, 0), 0.011, 0.009)
+	work.make("rear_shelf", m["paint"], 0.002, segments=1)
+	# The coupling's pin through both plates, its lug and the chain's ring
+	pin = Mesh().rod(P(5.505, 0, 0.435), P(5.505, 0, 0.665), 0.020, 18).rod(P(5.505, 0, 0.576), P(5.505, 0, 0.590), 0.034, 18)
+	pin.prism([(5.493, 0.655), (5.517, 0.655), (5.517, 0.725), (5.493, 0.725)], -0.028, 0.028)
+	pin.make("coupling_pin", m["steel"], 0.003, smooth=True)
+
+	# The idlers' tensioners: a housing on a bolted foot, the notched ring and the splined end
+	for s in (-1, 1):
+		c = lambda y: P(5.425, s * y, 0.635)
+		out = Vector((0, s, 0))
+		tension = Mesh().lathe([(0.755, 0.0001), (0.755, 0.092), (0.785, 0.092), (0.800, 0.075), (1.035, 0.075), (1.035, 0.0001)], P(5.425, 0, 0.635), out, 32)
+		tension.lathe([(0.690, 0.0001), (0.690, 0.062), (0.712, 0.070), (0.755, 0.070)], P(5.425, 0, 0.635), out, 32)
+		tension.rod(c(0.64), c(0.70), 0.048, 6)
+		tension.rod(c(0.585), c(0.645), 0.034, 20)
+		for t in np.linspace(0, 2 * math.pi, 10, endpoint=False):
+			tension.turned((0.012, 0.050, 0.010), Matrix.Translation(c(0.612) + Vector((math.cos(t), 0, math.sin(t))) * 0.034) @ Matrix.Rotation(-t, 4, "Y"))
+			tension.turned((0.012, 0.028, 0.018), Matrix.Translation(c(0.770) + Vector((math.cos(t), 0, math.sin(t))) * 0.092) @ Matrix.Rotation(-t, 4, "Y"))
+		y0, y1 = sorted((s * 0.72, s * 0.90))
+		tension.prism([(back - 0.02, 0.755), (back + 0.012, 0.755), (back + 0.012, 0.515), (back - 0.02, 0.515)], y0, y1)
+		for w in (0.80, 0.885):
+			tension.prism([(back, 0.750), (5.425, 0.705), (5.425, 0.565), (back, 0.520)], *sorted((s * (w - 0.007), s * (w + 0.007))))
+		tension.bolts([P(back + 0.012, s * w, h) for w in (0.735, 0.845) for h in (0.535, 0.735)], (-1, 0, 0), 0.012, 0.010)
+		tension.prism([(5.36, 0.700), (5.49, 0.700), (5.42, 0.455), (5.30, 0.455)], *sorted((s * 1.005, s * 1.040)))  # the crank to the idler's axle
+		tension.make(f"tensioner_{s}", m["paint"], 0.002, smooth=True, segments=1)
+		# The tow hook on the hull's corner, open towards the plate
+		hook = Mesh()
+		y0, y1 = sorted((s * 0.820, s * 0.862))
+		arc(hook, 5.475, 0.985, y0, y1, 0.050, 0.098, 20, 215)
+		hook.box((back, 5.475), (y0, y1), (1.036, 1.083)).box((back - 0.01, back + 0.016), sorted((s * 0.775, s * 0.905)), (0.90, 1.12))
+		hook.bolts([P(back + 0.016, s * w, h) for w in (0.795, 0.885) for h in (0.92, 1.10)], (-1, 0, 0), 0.012, 0.010)
+		hook.make(f"tow_hook_{s}", m["paint"], 0.005)
+
+	# On the superstructure's plate: bolts by the edges, the strip over the joint, a hinged round cover
+	face = Vector((-1, 0, 0.133)).normalized()
+	top = Mesh()
+	for s in (-1, 1):
+		top.bolts([P(plate(h), s * w, h) for w, h in ((0.925, 1.27), (0.985, 1.335), (1.05, 1.41), (1.075, 1.48), (1.075, 1.56), (0.955, 1.56), (0.955, 1.48), (0.90, 1.38))], face, 0.012, 0.010)
+	top.prism([(plate(1.232) - 0.004, 1.232), (plate(1.232) + 0.010, 1.232), (plate(1.268) + 0.010, 1.268), (plate(1.268) - 0.004, 1.268)], -0.88, 0.88)
+	cover = P(plate(1.315), -0.52, 1.315)
+	top.lathe([(0, 0.078), (0.012, 0.078), (0.016, 0.070), (0.016, 0.0001)], cover, face, 32)
+	top.box((plate(1.315) - 0.004, plate(1.315) + 0.018), (-0.43, -0.375), (1.27, 1.36)).rod(cover + Vector((-0.02, 0.0, 0)), cover + Vector((-0.02, 0.12, 0)), 0.010, 10)
+	top.bolts([P(plate(h) + 0.018, -0.40, h) for h in (1.29, 1.34)], face, 0.009, 0.008)
+	# The night-march tail lamp on the left fender
+	top.rod(P(5.28, 1.24, 1.21), P(5.28, 1.24, 1.265), 0.020, 12).box((5.245, 5.315), (1.145, 1.335), (1.262, 1.322)).box((5.235, 5.330), (1.140, 1.340), (1.318, 1.328))
+	top.make("rear_fittings", m["paint"], 0.002, segments=1)
+
+	# The tow cable: wound in a figure of eight between two hooks, its eyes over them
+	mid, half, height = -0.36, 0.56, 1.475
+	coil = []
+	for i in range(97):
+		t = math.pi / 4 + 4 * math.pi * i / 96
+		k = i / 96
+		h = height + 0.074 * (1 - 0.16 * k) * math.sin(2 * t)
+		coil.append(P(plate(h) + 0.020 + 0.034 * k + 0.013 * (1 + math.sin(t)), mid + half * (1 - 0.05 * k) * math.cos(t), h))
+	rope("tow_cable", coil, m["cable"])
+	eyes, hooks = Mesh(), Mesh()
+	for e in (-1, 1):
+		y = mid + e * 0.43
+		off = plate(height) + 0.086
+		loop = [P(off, y + e * (0.055 * math.cos(t) + 0.02), height + 0.040 * math.sin(t)) for t in np.linspace(-2.5, 2.5, 15)]
+		loop = [P(off, y - e * 0.085, height - 0.004)] + loop + [P(off, y - e * 0.085, height + 0.004)]
+		for u, v in zip(loop, loop[1:]):
+			eyes.rod(u, v, 0.0125, 10)
+		eyes.rod(P(off, y - e * 0.075, height), P(off - 0.012, y - e * 0.215, height), 0.021, 14)
+		eyes.rod(P(off - 0.012, y - e * 0.21, height), P(off - 0.045, y - e * 0.33, height - 0.004), 0.0125, 10)
+		peg = P(plate(height) - 0.01, y + e * 0.030, height)
+		hooks.rod(peg, P(off + 0.020, y + e * 0.030, height), 0.013, 14)
+		hooks.lathe([(0, 0.0001), (0, 0.022), (0.005, 0.024), (0.010, 0.020), (0.010, 0.0001)], P(off + 0.018, y + e * 0.030, height), (-1, 0, 0), 20)
+	eyes.make("tow_cable_eyes", m["cable"], smooth=True)
+	hooks.make("cable_hooks", m["paint"], 0.002, segments=1)
+	# Two spare links beside it: 825 seems to carry some there, the rack is a guess
+	spare = Mesh()
+	for i in range(2):
+		h = 1.335 + i * PITCH
+		rise, across = Vector((0.133, 0, 1)).normalized(), Vector((0, 1, 0))
+		frame = Matrix((rise, across, rise.cross(across))).transposed().to_4x4()
+		frame.translation = P(plate(h) + 0.098, 0.62, h)
+		link(spare, frame)
+	spare.make("spare_links_rear", m["track"], 0.003, segments=1)
+	Mesh().box((plate(1.30) - 0.005, plate(1.30) + 0.115), (0.44, 0.80), (1.262, 1.272)).make("spare_rack", m["paint"], 0.002)
+
+
+def rope(name, points, mat, r=0.0072, strand=0.0056, lay=0.10, strands=6):
+	# A wire rope: strands wound round the path, one turn every `lay` metres
+	points = [Vector(p) for p in points]
+	walked = [0.0]
+	for a, b in zip(points, points[1:]):
+		walked.append(walked[-1] + (b - a).length)
+	ways = np.linspace(0, walked[-1], int(walked[-1] / lay * 9))
+	line_at = [Vector([np.interp(w, walked, [p[i] for p in points]) for i in range(3)]) for w in ways]
+	cu = bpy.data.curves.new(name, "CURVE")
+	cu.dimensions, cu.bevel_depth, cu.bevel_resolution = "3D", strand, 1
+	for k in range(strands):
+		sp = cu.splines.new("POLY")
+		sp.points.add(len(ways) - 1)
+		for i, w in enumerate(ways):
+			ahead = (line_at[min(i + 1, len(ways) - 1)] - line_at[max(i - 1, 0)]).normalized()
+			u = ahead.cross(Vector((1, 0, 0))).normalized()
+			v = ahead.cross(u)
+			t = 2 * math.pi * (w / lay + k / strands)
+			sp.points[i].co = (*(line_at[i] + (u * math.cos(t) + v * math.sin(t)) * r), 1)
+	ob = bpy.data.objects.new(name, cu)
+	cu.materials.append(mat)
+	bpy.context.collection.objects.link(ob)
+	PARTS.append(ob)
 
 
 def tube(name, points, r, mat):
@@ -541,8 +704,14 @@ def turret(m):
 	at = P(2.128, 0.485, 1.99)
 	Mesh().rod(at - face * 0.02, at + face * 0.004, 0.022, 14).make("sight_hole", m["black"])
 	# The stowage bin
-	Mesh().prism([(4.02, 1.76), (3.96, 2.27), (4.66, 2.235), (4.67, 1.76)], -0.72, 0.72).make("bin", m["paint"], 0.02)
-	Mesh().prism([(3.95, 2.262), (3.95, 2.285), (4.68, 2.250), (4.68, 2.225)], -0.735, 0.735).make("bin_lid", m["paint"], 0.006)
+	bow = [(4.36, 0.58), (4.45, 0.53), (4.53, 0.43), (4.59, 0.29), (4.62, 0.15), (4.63, 0.0)]
+	def tray(grow, front, low, high):
+		half = [(d + grow, y + grow) for d, y in bow[:-1]] + [(bow[-1][0] + grow, 0)]
+		plan = [(front, 0.60 + grow)] + half + [(d, -y) for d, y in half[-2::-1]] + [(front, -0.60 - grow)]
+		return Mesh().loft([(d, y, low(d)) for d, y in plan], [(d, y, high(d)) for d, y in plan])
+	fall = lambda d: 2.27 - (d - 3.96) * 0.05
+	tray(0.0, 4.00, lambda d: 1.76, fall).make("bin", m["paint"], 0.008)
+	tray(0.014, 3.97, lambda d: fall(d) - 0.022, lambda d: fall(d) + 0.012).make("bin_lid", m["paint"], 0.005)
 
 	# The cupola: a cast drum with five vision blocks, a hinged lid
 	c = P(3.54, 0, 2.362)
@@ -627,32 +796,48 @@ def turret(m):
 
 # ---- Schürzen
 
-def sheet(name, pts, z0, z1, mat, t=0.008):
-	# A bent sheet standing on a plan path [(d, y)...]; z0 and z1 are numbers
-	n = len(pts)
-	m = Mesh()
-	side = []
-	for i, (d, y) in enumerate(pts):
-		a, b = pts[max(i - 1, 0)], pts[min(i + 1, n - 1)]
-		v = Vector((b[1] - a[1], -(b[0] - a[0]))).normalized() * t
-		side.append((d + v.x, y + v.y))
-	for i in range(n - 1):
-		quad = [pts[i], pts[i + 1], side[i + 1], side[i]]
-		m.add([P(d, y, z) for z in (z0, z1) for d, y in quad], BOX)
-	return m.make(name, mat, smooth=True)
-
-
 SKIRT_PLATES = (0.30, 1.30, 2.32, 3.34, 4.34, 5.32)
 SKIRT_TOP, SKIRT_LOW = 1.61, 0.53
-TURRET_SKIRT = {"y": 1.27, "front": 2.12, "bend": 3.88, "rear": 4.92, "low": 1.76, "top": 2.29}
+# The turret's skirt, from above (Spielberger, p. 64): flat plates that spread from the front to the doors,
+# then one smooth bow round the back. The front's top edge falls a little forwards
+TURRET_SKIRT = {"y": 1.27, "front": 1.985, "narrow": 0.965, "bend": 3.12, "rear": 4.74, "low": 1.76, "top": 2.28, "front_top": 2.21}
 
 
-def turret_skirt_path(s):
-	t = TURRET_SKIRT
-	path = [(t["front"], s * t["y"]), (t["bend"], s * t["y"])]
-	for a in np.linspace(0, math.pi / 2, 16)[1:]:
-		path.append((t["bend"] + (t["rear"] - t["bend"]) * math.sin(a) ** 0.75, s * t["y"] * math.cos(a) ** 0.62 if a < math.pi / 2 - 1e-6 else 0))
-	return path
+def turret_bow(t):
+	# The bow's outside on the left at t from 0 (the doors) to 1 (the middle of the back): (d, y)
+	k = TURRET_SKIRT
+	a, b, c, e = (1 - t) ** 3, 3 * t * (1 - t) ** 2, 3 * t * t * (1 - t), t ** 3
+	return k["bend"] + (k["rear"] - k["bend"]) * (0.55 * b + c + e), k["y"] * (a + 0.80 * b + 0.55 * c)
+
+
+def turret_plan():
+	# The whole outside from the left front corner round the back to the right one, with the length walked
+	k = TURRET_SKIRT
+	left = [(k["front"], k["narrow"])] + [turret_bow(t) for t in np.linspace(0, 1, 49)]
+	plan = left + [(d, -y) for d, y in left[-2::-1]]
+	walked = [0.0]
+	for a, b in zip(plan, plan[1:]):
+		walked.append(walked[-1] + math.dist(a, b))
+	return plan, walked
+
+
+def on_turret_skirt(at, z, out):
+	# The point `at` metres along the plan from its left front corner, `out` in front of the plate
+	plan, walked = turret_plan()
+	i = min(max(int(np.searchsorted(walked, at)), 1), len(plan) - 1)
+	a, b = plan[i - 1], plan[i]
+	t = (at - walked[i - 1]) / (walked[i] - walked[i - 1])
+	size = math.dist(a, b)
+	n = (-(b[1] - a[1]) / size, (b[0] - a[0]) / size)
+	return P(a[0] + (b[0] - a[0]) * t + n[0] * out, a[1] + (b[1] - a[1]) * t + n[1] * out, z)
+
+
+def bent(mesh, start, end, low, top, inside, outside, step=0.03):
+	# A plate laid along the skirt's plan; `top` may be a function of the way along
+	n = max(1, round((end - start) / step))
+	ways = [start + (end - start) * i / n for i in range(n + 1)]
+	pts = [on_turret_skirt(w, z, o) for w in ways for z, o in ((low, inside), (low, outside), (top(w) if callable(top) else top, outside), (top(w) if callable(top) else top, inside))]
+	return mesh.add(pts, [(0, 1, 2, 3), tuple(4 * n + i for i in (3, 2, 1, 0))] + [(4 * i + k, 4 * i + (k + 1) % 4, 4 * i + 4 + (k + 1) % 4, 4 * i + 4 + k) for i in range(n) for k in range(4)])
 
 
 def skirts(m):
@@ -673,23 +858,36 @@ def skirts(m):
 			rail.box((d + 0.2, d + 0.24), sorted((s * 1.605, s * 1.658)), (1.50, 1.635))
 			rail.box((d + 0.2, d + 0.24), sorted((s * 1.650, s * 1.662)), (1.555, 1.635))
 		rail.make(f"skirt_rail_{s}", m["paint"], 0.003, segments=1)
-		t = TURRET_SKIRT
-		sheet(f"turret_skirt_{s}", turret_skirt_path(s)[::s], t["low"], t["top"], m["paint"])
+	k = TURRET_SKIRT
+	whole = turret_plan()[1][-1]
+	front = math.dist((k["front"], k["narrow"]), (k["bend"], k["y"]))
+	bent(Mesh(), front, whole - front, k["low"], k["top"], -0.008, 0.0).make("turret_skirt_rear", m["paint"], smooth=True)
+	for s in (-1, 1):
+		way = lambda w: w if s > 0 else whole - w
+		def along(mesh, a, b, *rest):
+			return bent(mesh, *sorted((way(a), way(b))), *rest)
+		slope = lambda w: k["front_top"] + (k["top"] - k["front_top"]) * min(1.0, (w if s > 0 else whole - w) / front)
+		along(Mesh(), 0.0, front, k["low"], slope, -0.008, 0.0).make(f"turret_skirt_{s}", m["paint"])
 		# The plate that closes the skirt's front, cut to the turret's slope
-		tri = [(t["front"], 1.268, t["top"]), (t["front"], 1.268, t["low"]), (t["front"] + 0.10, 0.93, t["low"])]
+		tri = [(k["front"], k["narrow"] - 0.004, k["front_top"]), (k["front"], k["narrow"] - 0.004, k["low"]), (k["front"] + 0.06, 0.70, k["low"])]
 		Mesh().add([P(d + e, s * y, z) for e in (0, 0.007) for d, y, z in tri], ring_faces(3)).make(f"turret_skirt_front_{s}", m["paint"])
+		# The door's two leaves with their hinges, the flat struts to the turret's roof
 		hold = Mesh()
-		# The door in the skirt with its hinges, the struts to the turret
-		y = s * (t["y"] + 0.004)
-		for d in (3.04, 3.82):
-			for z in (1.90, 2.17):
-				hold.rod(P(d, y, z - 0.045), P(d, y, z + 0.045), 0.014, 8)
-		hold.box((3.045, 3.815), sorted((y, y + s * 0.007)), (t["low"] + 0.02, t["top"] - 0.02))
-		hold.box((3.44, 3.448), sorted((y, y + s * 0.012)), (t["low"] + 0.02, t["top"] - 0.02))
-		for d, inner in ((2.60, 0.74), (3.80, 0.74)):
-			hold.rod(P(d, s * inner, 2.27), P(d, s * (t["y"] - 0.01), 2.27), 0.013, 8)
-		hold.rod(P(4.55, s * 0.60, 2.24), P(4.72, s * 0.86, 2.25), 0.013, 8)
-		hold.make(f"turret_skirt_fittings_{s}", m["paint"], 0.002, segments=1)
+		first, last = front + 0.02, front + 0.75
+		middle = (first + last) / 2
+		for a, b in ((first, middle - 0.003), (middle + 0.003, last)):
+			along(hold, a, b, k["low"] + 0.012, k["top"] - 0.012, -0.001, 0.004)
+		for w, e in ((first, 1), (last, -1)):
+			for z in (1.865, 2.175):
+				hold.rod(on_turret_skirt(way(w), z - 0.028, 0.010), on_turret_skirt(way(w), z + 0.028, 0.010), 0.011, 10)
+				along(hold, *sorted((w, w + e * 0.085)), z - 0.018, z + 0.018, 0.003, 0.009)
+				along(hold, *sorted((w, w - e * 0.055)), z - 0.018, z + 0.018, -0.001, 0.008)
+		for d in (2.42, 2.76):
+			reach = k["narrow"] + (k["y"] - k["narrow"]) * (d - k["front"]) / (k["bend"] - k["front"])
+			hold.box((d - 0.018, d + 0.018), sorted((s * 0.74, s * (reach - 0.006))), (2.205, 2.211))
+		hold.loft([(3.74, s * 0.70, 2.262), (3.78, s * 0.70, 2.262), (3.90, s * 1.012, 2.262), (3.86, s * 1.030, 2.262)][::s],
+			[(3.74, s * 0.70, 2.268), (3.78, s * 0.70, 2.268), (3.90, s * 1.012, 2.268), (3.86, s * 1.030, 2.268)][::s])
+		hold.make(f"turret_skirt_fittings_{s}", m["paint"], 0.0015, segments=1)
 
 
 # ---- markings: painted on, a hair above the plate
@@ -703,16 +901,16 @@ DIGITS = {
 }
 
 
-def number(text, s, d, z, lift, mat):
+def number(name, text, at, z, mat):
+	# `at`: where its middle is along the turret skirt's plan. Read from outside, that way runs to the right
 	mesh = Mesh()
-	start = -(len(text) * 0.130 + (len(text) - 1) * 0.052) / 2
+	start = at - (len(text) * 0.130 + (len(text) - 1) * 0.052) / 2
 	def bar(a, b, w=0.0048):
 		a, b = Vector(a), Vector(b)
 		v = (b - a).normalized() * w
 		n = Vector((-v.y, v.x))
 		a, b = a - v * 0.8, b + v * 0.8
-		pts = [P(d + s * p.x, s * (TURRET_SKIRT["y"] + lift), z + p.y) for p in (a - n, b - n, b + n, a + n)]
-		mesh.add(pts, [(0, 1, 2, 3)])
+		mesh.add([on_turret_skirt(p.x, z + p.y, 0.003) for p in (a - n, b - n, b + n, a + n)], [(0, 1, 2, 3)])
 	for i, c in enumerate(text):
 		for ring in DIGITS[c]:
 			pts = [Vector((start + i * 0.182 + x / 1000, y / 1000 - 0.200)) for x, y in ring]
@@ -723,12 +921,14 @@ def number(text, s, d, z, lift, mat):
 					bar(mid + gap, b)
 				else:
 					bar(a, b)
-	return mesh.make(f"number_{s}", mat)
+	return mesh.make(name, mat)
 
 
 def markings(m, cross=False):
+	whole = turret_plan()[1][-1]
+	for name, at in (("number_1", 0.72), ("number_rear", whole / 2), ("number_-1", whole - 0.72)):
+		number(name, "825", at, 2.0, m["white"])
 	for s in (-1, 1):
-		number("825", s, 2.72, 2.025, 0.0095, m["white"])
 		if not cross:
 			continue
 		y = SKIRT_Y + 0.007
@@ -881,6 +1081,10 @@ def materials(scheme="dunkelgelb"):
 	c = steel.mix(steel.step(steel.noise(12.0, detail=5), 0.45, 0.7), (0.075, 0.070, 0.065), (0.11, 0.065, 0.040))
 	steel_m = steel.finish(c, 0.48, 0.55)
 
+	greasy = Nodes("cable")
+	c = greasy.mix(greasy.step(greasy.noise(18.0, detail=6), 0.42, 0.68), (0.040, 0.036, 0.032), (0.085, 0.050, 0.030))
+	cable_m = greasy.finish(greasy.mix(greasy.math("MULTIPLY", greasy.cavity(0.01), 0.5), c, (0.10, 0.075, 0.05)), 0.72, 0.25)
+
 	blued = Nodes("gunmetal")
 	worn = blued.math("MULTIPLY", blued.math("MULTIPLY", blued.edges(0.0012), 0.6), blued.step(blued.noise(60.0, detail=5), 0.38, 0.58))
 	c = blued.mix(worn, blued.mix(blued.step(blued.noise(25.0, detail=6), 0.40, 0.70), (0.020, 0.021, 0.024), (0.046, 0.040, 0.035)), (0.26, 0.25, 0.24))
@@ -896,7 +1100,7 @@ def materials(scheme="dunkelgelb"):
 		return n.finish(c, 0.8)
 	return {
 		"paint": painted("paint", scheme), "gear": painted("gear", scheme, False, 1.15), "track": track_m, "rubber": rubber_m,
-		"steel": steel_m, "gunmetal": gun_m, "rust": rust_m, "black": flat("black", (0.006, 0.006, 0.006), 0.0),
+		"steel": steel_m, "gunmetal": gun_m, "cable": cable_m, "rust": rust_m, "black": flat("black", (0.006, 0.006, 0.006), 0.0),
 		"white": flat("white", (0.62, 0.60, 0.54), 0.55), "cross": flat("cross", (0.016, 0.016, 0.017), 0.35),
 	}
 

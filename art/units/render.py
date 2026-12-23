@@ -488,7 +488,7 @@ GUN_THICKER = 1.25
 def build_detailed():
 	# panzer_iv_h.py in the old strip's colours, without what is only noise at 50 pixels
 	m = sprite_materials()
-	m.update(gear=m["sprocket"], steel=m["running"], gunmetal=m["black"], cross=m["black"])
+	m.update(gear=m["sprocket"], steel=m["running"], gunmetal=m["black"], cable=m["black"], cross=m["black"])
 	root = panzer_iv_h.build(m, cross=True)
 	for ob in list(root.children):
 		if ob.name.startswith(("aerial", "number", "tow_cable")):
