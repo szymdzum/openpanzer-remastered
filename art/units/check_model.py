@@ -21,10 +21,12 @@ APART = (
 	("turret_skirt_", "mantlet"), ("turret_skirt_", "deck_"), ("turret_skirt_", "aerial"), ("turret_skirt_", "skirt_"), ("bin", "superstructure"), ("bin", "deck_"),
 	("gun", "superstructure"), ("gun", "deck_"), ("tow_cable", "mufflers"), ("tow_cable", "superstructure"), ("tow_cable", "spare_"), ("tow_cable", "turret_skirt_"), ("mufflers", "tow_hook_"), ("mufflers", "superstructure"),
 	("tensioner_", "track_"), ("tensioner_", "mufflers"), ("tensioner_", "fender_"), ("tow_hook_", "fender_"), ("tow_hook_", "track_"), ("rear_shelf", "track_"), ("rear_shelf", "mufflers"), ("coupling_pin", "mufflers"), ("mufflers", "fender_"), ("turret_doors", "turret_ring"),
-	("mg", "spare_"), ("headlight", "skirt_"), ("headlight", "superstructure"), ("aerial", "skirt_"), ("fender_boxes", "skirt_"), ("fender_boxes", "track_"),
+	("mg", "spare_"), ("headlight", "skirt_"), ("headlight", "superstructure"), ("nose_lugs_", "track_"), ("nose_lugs_", "fender_"), ("aerial", "skirt_"), ("fender_boxes", "skirt_"), ("fender_boxes", "track_"),
 	("spare_wheels", "skirt_"), ("spare_tyres", "skirt_"), ("spare_tyres", "turret_skirt_"), ("spare_tyres", "superstructure"), ("tools", "skirt_"), ("spare_links", "mg"), ("aa_rail", "turret_skirt_"),
 )
-MOUNTS = ("skirt_rail_", "turret_skirt_fittings_")  # the brackets are there to touch
+MOUNTS = ("skirt_rail_", "skirt_bracket_", "turret_skirt_fittings_")  # the brackets are there to touch
+# What must hold on to what: each part with the first prefix meets one with each of the others
+HOLDS = (("skirt_bracket_", "skirt_rail_", "superstructure", "fender_"),)
 TOUCH = 0.012  # metres: further than this from every other part is hanging in the air
 LIFT = 0.012   # a marking may stand this far off its plate
 EDGE = 0.02    # and must end this far inside it
@@ -91,6 +93,14 @@ def main():
 			continue
 		if not any(parts[a][1].overlap(parts[b][1]) or gap(parts[a], parts[b], TOUCH) < TOUCH for b in names if b != a and not b.startswith(("cross_", "number_"))):
 			bad.append(f"{a} hangs in the air")
+	for first, *others in HOLDS:
+		holders = [n for n in names if n.startswith(first)]
+		if not holders:
+			bad.append(f"no part is called {first}*")
+		for a in holders:
+			for other in others:
+				if not any(parts[a][1].overlap(parts[b][1]) for b in names if b.startswith(other)):
+					bad.append(f"{a} does not reach {other}")
 	allv = [v for verts, _ in parts.values() for v in verts]
 	low, high = (min(v.z for v in allv), max(v.z for n, (vs, _) in parts.items() if n not in ("aerial", "aa_rail") for v in vs))
 	wide = max(v.y for v in allv) - min(v.y for v in allv)
