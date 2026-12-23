@@ -21,8 +21,8 @@ APART = (
 	("turret_skirt_", "mantlet"), ("turret_skirt_", "deck_"), ("turret_skirt_", "aerial"), ("turret_skirt_", "skirt_"), ("bin", "superstructure"), ("bin", "deck_"),
 	("gun", "superstructure"), ("gun", "deck_"), ("tow_cable", "mufflers"), ("tow_cable", "superstructure"), ("tow_cable", "spare_"), ("tow_cable", "turret_skirt_"), ("mufflers", "tow_hook_"), ("mufflers", "superstructure"),
 	("tensioner_", "track_"), ("tensioner_", "mufflers"), ("tensioner_", "fender_"), ("tow_hook_", "fender_"), ("tow_hook_", "track_"), ("rear_shelf", "track_"), ("rear_shelf", "mufflers"), ("coupling_pin", "mufflers"), ("mufflers", "fender_"), ("turret_doors", "turret_ring"),
-	("mg", "spare_"), ("headlight", "skirt_"), ("headlight", "superstructure"), ("nose_lugs_", "track_"), ("nose_lugs_", "fender_"), ("aerial", "skirt_"), ("fender_boxes", "skirt_"), ("fender_boxes", "track_"),
-	("spare_wheels", "skirt_"), ("spare_tyres", "skirt_"), ("spare_tyres", "turret_skirt_"), ("spare_tyres", "superstructure"), ("tools", "skirt_"), ("spare_links", "mg"), ("aa_rail", "turret_skirt_"),
+	("mg", "spare_"), ("headlight", "skirt_"), ("headlight", "superstructure"), ("nose_lugs_", "track_"), ("nose_lugs_", "fender_"), ("aerial", "skirt_"), ("stowage_", "skirt_"), ("stowage_", "track_"), ("stowage_", "spare_"), ("stowage_", "headlight"), ("stowage_", "turret"), ("springs_", "fender_"),
+	("spare_wheels", "skirt_"), ("spare_tyres", "skirt_"), ("spare_tyres", "turret_skirt_"), ("spare_tyres", "superstructure"), ("spare_links", "mg"), ("aa_rail", "turret_skirt_"),
 )
 MOUNTS = ("skirt_rail_", "skirt_bracket_", "turret_skirt_fittings_")  # the brackets are there to touch
 # What must hold on to what: each part with the first prefix meets one with each of the others
