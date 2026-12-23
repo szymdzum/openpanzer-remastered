@@ -249,17 +249,25 @@ def running_gear(m):
 				paint.lathe([(0.045, 0.0001), (0.045, 0.035), (0.028, 0.045), (0.024, 0.085), (0.034, 0.095), (-0.03, 0.095), (-0.03, 0.0001)], c, out, 28)
 				rubber.lathe([(0.032, 0.092), (0.036, 0.115), (0.028, 0.125), (-0.028, 0.125), (-0.036, 0.115), (-0.036, 0.09)], c, out, 32)
 			paint.rod(P(d, s * 0.90, 0.89), P(d, s * TRACK_Y, 0.89), 0.035)
-		# The bogies: a bolted bracket, the axle arms, the leaf spring under each pair
+		# The bogies (Doyle's drawing, p. 64; the H in Spain): an arched plate with a row of bolts, the casting that leans
+		# out of it to the pivot's flange, the axle arms and the leaf spring under each pair
 		for a, b in zip(WHEELS[::2], WHEELS[1::2]):
 			mid = (a + b) / 2
-			y0, y1 = sorted((s * 0.90, s * 1.02))
-			paint.prism([(mid - 0.14, 0.62), (mid + 0.14, 0.62), (mid + 0.11, 0.34), (mid - 0.11, 0.34)], y0, y1)
-			paint.bolts([P(mid + e, s * 1.02, h) for e in (-0.11, -0.04, 0.04, 0.11) for h in (0.59, 0.53)], out)
-			for w in (a, b):  # the bump stops over the wheels
-				for e in (-0.055, 0.045):
-					paint.prism([(w + e, 0.75), (w + e + 0.010, 0.75), (w + e + 0.010, 0.56), (w + e, 0.56)], *sorted((s * 0.90, s * 1.00)))
-				paint.box((w - 0.075, w + 0.075), sorted((s * 0.90, s * 1.055)), (0.560, 0.585)).box((w - 0.09, w + 0.09), sorted((s * 0.90, s * 0.93)), (0.56, 0.77))
-				paint.rod(P(w, s * 1.03, 0.535), P(w, s * 1.03, 0.60), 0.028)
+			c = mid + 0.03
+			arch = lambda w, top, cut_off, low: [(c - w, low), (c - w, top - cut_off), (c - w + cut_off, top), (c + w - cut_off, top), (c + w, top - cut_off), (c + w, low)]
+			paint.prism(arch(0.155, 0.667, 0.042, 0.42), *sorted((s * 0.915, s * 0.945)))
+			row = [(-0.133, 0.47), (-0.133, 0.535), (-0.133, 0.60), (-0.105, 0.642), (-0.036, 0.645), (0.036, 0.645), (0.105, 0.642), (0.133, 0.60), (0.133, 0.535), (0.133, 0.47)]
+			paint.bolts([P(c + e, s * 0.945, h) for e, h in row], out, 0.013, 0.013)
+			inner, lower = arch(0.105, 0.612, 0.025, 0.40), arch(0.088, 0.500, 0.030, 0.38)
+			paint.loft([(d, s * 0.940, z) for d, z in inner], [(d, s * 1.030, z) for d, z in lower])
+			paint.lathe([(0, 0.0001), (0, 0.082), (0.022, 0.082), (0.026, 0.078), (0.026, 0.0001)], P(mid, s * 1.028, 0.44), out, 28)
+			paint.bolts([P(mid + math.cos(t) * 0.066, s * 1.054, 0.44 + math.sin(t) * 0.066) for t in np.linspace(0, 2 * math.pi, 8, endpoint=False)], out, 0.009, 0.009)
+			# The bump stops: two ribs on a plate over a round pad, one a pair and one more over the last wheel
+			for at in (a + 0.035, b + 0.03)[:2 if b == WHEELS[-1] else 1]:
+				paint.box((at - 0.058, at + 0.058), sorted((s * 0.915, s * 0.930)), (0.49, 0.655))
+				for e in (-0.044, 0.034):
+					paint.loft(*[[(at + e + t, s * y, z) for y, z in ((0.925, 0.645), (0.945, 0.645), (1.050, 0.550), (1.050, 0.535), (0.925, 0.535))] for t in (0, 0.010)])
+				paint.lathe([(0, 0.0001), (0, 0.040), (0.008, 0.048), (0.050, 0.050), (0.050, 0.0001)], P(at, s * 1.005, 0.490), (0, 0, 1), 24)
 			for w in (a, b):
 				steel.rod(P(mid, s * 1.04, 0.44), P(w, s * 1.04, WHEEL_Z), 0.035)
 				steel.rod(P(w, s * 1.00, WHEEL_Z), P(w, s * 1.36, WHEEL_Z), 0.03)
@@ -284,13 +292,15 @@ def running_gear(m):
 			paint.add(pts, faces)
 			face = 1 if y > TRACK_Y else -1
 			paint.bolts([P(d + math.cos(t) * (r - 0.045), s * (y + face * 0.014), z + math.sin(t) * (r - 0.045)) for t in np.linspace(0, 2 * math.pi, 12, endpoint=False)], out * face, 0.013, 0.012)
+			# Six pairs of thin ribs, the web between each pair set back
 			for k in range(6):
-				frame = Matrix.Translation(P(d, s * y, z)) @ Matrix.Rotation(2 * math.pi * k / 6 + 0.35, 4, "Y")
-				for e in (-0.034, 0.034):
-					paint.turned((0.150, 0.052, 0.011), frame @ Matrix.Translation((0.208, 0, e)))
-				paint.turned((0.150, 0.012, 0.066), frame @ Matrix.Translation((0.208, -s * face * 0.014, 0)))
-		paint.lathe([(-0.32, 0.12), (0.09, 0.12), (0.10, 0.160), (0.150, 0.160), (0.158, 0.152), (0.160, 0.095), (0.172, 0.085), (0.174, 0.0001)], P(d, s * TRACK_Y, z), out, 40)
-		paint.bolts([P(d + math.cos(t) * 0.132, s * (TRACK_Y + 0.158), z + math.sin(t) * 0.132) for t in np.linspace(0, 2 * math.pi, 12, endpoint=False)], out, 0.014, 0.018)
+				frame = Matrix.Translation(P(d, s * y, z)) @ Matrix.Rotation(2 * math.pi * k / 6 + math.pi / 6, 4, "Y")
+				for e in (-0.040, 0.040):
+					paint.turned((0.150, 0.052, 0.012), frame @ Matrix.Translation((0.208, 0, e)))
+				paint.turned((0.150, 0.010, 0.074), frame @ Matrix.Translation((0.208, -s * face * 0.019, 0)))
+		# The hub: a flat cover level with the ring's face, twelve bolts round it
+		paint.lathe([(-0.32, 0.12), (0.06, 0.12), (0.07, 0.152), (0.134, 0.152), (0.137, 0.149), (0.137, 0.146), (0.146, 0.146), (0.149, 0.143), (0.149, 0.012), (0.143, 0.009), (0.143, 0.0001)], P(d, s * TRACK_Y, z), out, 48)
+		paint.bolts([P(d + math.cos(t) * 0.127, s * (TRACK_Y + 0.148), z + math.sin(t) * 0.127) for t in np.linspace(0, 2 * math.pi, 12, endpoint=False) + math.pi / 12], out, 0.014, 0.016)
 		# The idler: a tubular rim on seven spokes
 		d, z, r = IDLER
 		for y in (TRACK_Y + 0.085, TRACK_Y - 0.085):
@@ -299,8 +309,12 @@ def running_gear(m):
 			paint.lathe(ring, c, out, 48)
 			for k in range(7):
 				t = 2 * math.pi * k / 7 + 0.2
-				paint.rod(c + Vector((math.cos(t), 0, math.sin(t))) * 0.05, c + Vector((math.cos(t), 0, math.sin(t))) * (r - 0.01), 0.025, 10)
-		paint.lathe([(-0.32, 0.07), (0.11, 0.07), (0.13, 0.085), (0.155, 0.08), (0.165, 0.05), (0.165, 0.0001)], P(d, s * TRACK_Y, z), out, 28)
+				way = Vector((math.cos(t), 0, math.sin(t)))
+				paint.lathe([(0.06, 0.032), (0.13, 0.028), (r - 0.05, 0.025), (r - 0.012, 0.029)], c, way, 14)
+			paint.lathe([(-0.034, 0.07), (-0.034, 0.100), (-0.028, 0.108), (0.028, 0.108), (0.034, 0.100), (0.034, 0.07)], c, out, 40)
+		# Its hub: a wide flange with a flat cap and eight bolts
+		paint.lathe([(-0.32, 0.07), (0.115, 0.07), (0.115, 0.108), (0.128, 0.108), (0.132, 0.104), (0.132, 0.082), (0.140, 0.074), (0.146, 0.050), (0.148, 0.014), (0.142, 0.010), (0.142, 0.0001)], P(d, s * TRACK_Y, z), out, 40)
+		paint.bolts([P(d + math.cos(t) * 0.093, s * (TRACK_Y + 0.131), z + math.sin(t) * 0.093) for t in np.linspace(0, 2 * math.pi, 8, endpoint=False)], out, 0.009, 0.009)
 		paint.make(f"wheels_{s}", m["gear"], smooth=True)
 		rubber.make(f"tyres_{s}", m["rubber"], smooth=True)
 		steel.make(f"springs_{s}", m["steel"], smooth=True)
@@ -422,7 +436,8 @@ def hull(m):
 	along = (on_glacis(0.9, 0) - on_glacis(0.1, 0)).normalized()
 	eyes = Mesh()
 	for s in (-1, 1):
-		bits.lathe([(0.145 * math.cos(t), max(0.078 * math.sin(t), 0.0001)) for t in np.linspace(0, math.pi, 17)], on_glacis(0.74, s * 0.63, 0.008), along, 24)
+		# Each dome is round to the front and cut off flat behind
+		bits.lathe([(0, 0.0001), (0, 0.070), (0.006, 0.078)] + [(0.045 + 0.100 * math.sin(t), max(0.078 * math.cos(t), 0.0001)) for t in np.linspace(0, math.pi / 2, 10)], on_glacis(0.885, s * 0.61, 0.004), -along, 28)
 		frame = Matrix.Translation(on_glacis(0.36, s * 0.64, 0.010)) @ up.to_track_quat("Z", "Y").to_matrix().to_4x4()
 		bits.turned((0.24, 0.090, 0.026), frame)
 		for e in (-0.075, 0, 0.075):
@@ -462,9 +477,20 @@ def hull(m):
 	deck = Mesh()
 	# The crew hatches in front of the turret, the engine hatches and the grilles behind it
 	for s in (-1, 1):
-		deck.box((1.27, 1.80), sorted((s * 0.24, s * 0.78)), (1.650, 1.678))
-		for y in (0.34, 0.68):
-			deck.rod(P(1.81, s * y - 0.05, 1.680), P(1.81, s * y + 0.05, 1.680), 0.015, 8)
+		# From above (p. 64): a round-cornered lid, its hinges at the front, a gutter round the front and the outer side
+		y0, y1, k = 0.35, 0.89, 0.05
+		lid = [(d + k * math.cos(math.radians(t)), y + k * math.sin(math.radians(t))) for d, y, start in ((1.80 - k, y1 - k, 0), (1.39 + k, y1 - k, 90), (1.39 + k, y0 + k, 180), (1.80 - k, y0 + k, 270)) for t in range(start, start + 91, 18)]
+		deck.loft([(d, s * y, 1.650) for d, y in lid], [(d, s * y, 1.678) for d, y in lid])
+		gutter = [(1.300, 0.30), (1.300, 0.86), (1.350, 0.965), (1.80, 0.965)]
+		for (d0, a0), (d1, a1) in zip(gutter, gutter[1:]):
+			wide = Vector((a1 - a0, d0 - d1)).normalized() * 0.007
+			deck.loft(*[[(d0 - wide.x, s * (a0 - wide.y), z), (d1 - wide.x, s * (a1 - wide.y), z), (d1 + wide.x, s * (a1 + wide.y), z), (d0 + wide.x, s * (a0 + wide.y), z)] for z in (1.650, 1.670)])
+		for y in (0.47, 0.77):
+			deck.rod(P(1.365, s * y - 0.045, 1.675), P(1.365, s * y + 0.045, 1.675), 0.014, 10)
+			for e in (-0.03, 0.03):
+				deck.box((1.365, 1.45), sorted((s * y + e - 0.011, s * y + e + 0.011)), (1.670, 1.686))
+			deck.box((1.325, 1.365), sorted((s * y - 0.035, s * y + 0.035)), (1.650, 1.664))
+		deck.lathe([(0, 0.0001), (0, 0.042), (0.007, 0.040), (0.007, 0.0001)], P(1.70, s * 0.79, 1.677), (0, 0, 1), 24)
 		deck.loft([(4.18, s * 0.06, 1.63), (5.20, s * 0.06, 1.595), (5.20, s * 0.86, 1.595), (4.18, s * 0.86, 1.63)][::s],
 			[(4.18, s * 0.06, 1.672), (5.20, s * 0.06, 1.633), (5.20, s * 0.86, 1.633), (4.18, s * 0.86, 1.672)][::s])
 		for d in (4.30, 5.05):
@@ -487,19 +513,61 @@ def hull(m):
 	foot = P(5.15, 1.04, 1.60)
 	Mesh().lathe([(0, 0.045), (0.03, 0.045), (0.05, 0.026), (0.15, 0.018), (0.16, 0.0001)], foot, (0, 0, 1), 16).make("aerial_foot", m["rubber"], smooth=True)
 	Mesh().lathe([(0.14, 0.007), (2.0, 0.003), (2.0, 0.0001)], foot, (-0.03, 0, 1), 8).make("aerial", m["steel"], smooth=True)
-	# Stowage along the fenders, most of it behind the skirts
-	kit = Mesh()
-	kit.box((1.55, 2.25), (1.17, 1.38), (1.215, 1.40)).box((2.5, 3.0), (-1.38, -1.17), (1.215, 1.42)).box((3.3, 4.0), (1.18, 1.36), (1.215, 1.36))
-	kit.make("fender_boxes", m["paint"], 0.012)
+	# On the fenders (the view from above and the side drawing, p. 64). On the right: the air filter with its pipe to the
+	# engine room, the tubes of the gun's cleaning rods, the jack, spare links, a crowbar
+	drum = Mesh().lathe([(0, 0.0001), (0, 0.090), (0.012, 0.100), (0.738, 0.100), (0.750, 0.090), (0.750, 0.0001)], P(2.85, -1.335, 1.335), (-1, 0, 0), 32)
+	for d in (3.02, 3.43):
+		drum.lathe([(-0.014, 0.099), (-0.014, 0.104), (0.014, 0.104), (0.014, 0.099)], P(d, -1.335, 1.335), (1, 0, 0), 32)
+		drum.box((d - 0.02, d + 0.02), (-1.40, -1.27), (1.212, 1.250))
+	drum.make("stowage_filter", m["paint"], smooth=True)
+	tube("stowage_pipe", [P(3.59, -1.335, 1.335), P(3.72, -1.335, 1.335), P(3.80, -1.30, 1.335), P(3.88, -1.20, 1.335), P(3.90, -1.12, 1.335)], 0.040, m["paint"])
+	rods = Mesh()
+	for y in (-1.170, -1.218):
+		rods.rod(P(2.58, y, 1.405), P(4.55, y, 1.405), 0.021, 14)
+	for d in (2.70, 3.55, 4.40):
+		rods.box((d - 0.015, d + 0.015), (-1.245, -1.125), (1.376, 1.388))
+	rods.make("stowage_rods", m["paint"], smooth=True)
+	jack = Mesh().rod(P(1.92, -1.29, 1.278), P(2.42, -1.29, 1.278), 0.050, 20).rod(P(2.40, -1.29, 1.278), P(2.55, -1.29, 1.278), 0.030, 16)
+	jack.box((1.90, 1.925), (-1.37, -1.21), (1.212, 1.345)).box((2.02, 2.12), (-1.35, -1.23), (1.212, 1.340)).rod(P(2.07, -1.40, 1.30), P(2.07, -1.20, 1.30), 0.014, 10).box((2.46, 2.50), (-1.33, -1.25), (1.212, 1.27))
+	jack.make("stowage_jack", m["steel"], smooth=True)
+	links = Mesh()
+	for d, y in ((1.68, -1.21), (1.68, -1.21 - PITCH), (0.80, -1.05)):
+		link(links, Matrix.Translation(P(d, y, 1.254)) @ Matrix.Rotation(math.pi / 2, 4, "Z") @ Matrix.Rotation(math.pi, 4, "X"))
+	links.make("stowage_links", m["track"], 0.003, segments=1)
+	bar = Mesh().rod(P(0.92, -1.39, 1.226), P(1.36, -1.39, 1.226), 0.013, 10)
+	bend = [P(0.92 - 0.05 * math.sin(t), -1.34 - 0.05 * math.cos(t), 1.226) for t in np.linspace(0, math.pi, 9)]
+	for a, b in zip(bend, bend[1:]):
+		bar.rod(a, b, 0.013, 10)
+	bar.make("stowage_crowbar", m["steel"], smooth=True)
+	# On the left: the fire extinguisher, the jack's block, the shovel
+	bottle = Mesh().lathe([(0, 0.0001), (0, 0.040), (0.012, 0.052), (0.25, 0.052), (0.285, 0.030), (0.295, 0.016), (0.335, 0.016), (0.335, 0.0001)], P(1.22, 1.29, 1.272), (1, 0, 0), 24)
+	for d in (1.01, 1.16):
+		bottle.lathe([(-0.010, 0.051), (-0.010, 0.056), (0.010, 0.056), (0.010, 0.051)], P(d, 1.29, 1.272), (1, 0, 0), 24)
+		bottle.box((d - 0.010, d + 0.010), (1.25, 1.33), (1.212, 1.232))
+	bottle.make("stowage_extinguisher", m["paint"], smooth=True)
+	block = Mesh().box((1.24, 1.55), (1.150, 1.230), (1.214, 1.420))
+	for d in (1.27, 1.505):
+		block.box((d, d + 0.022), (1.146, 1.234), (1.212, 1.424))
+	block.make("stowage_block", m["paint"], 0.004, segments=1)
+	spade = Mesh().rod(P(1.66, 1.385, 1.228), P(2.28, 1.385, 1.228), 0.014, 10)
+	spade.prism([(1.44, 1.222), (1.67, 1.222), (1.67, 1.232), (1.44, 1.226)], 1.300, 1.440)
+	spade.make("stowage_spade", m["steel"], smooth=True)
+	# The joints of the glacis hatches: one round the gearbox, one with round corners over each final drive
+	joints = Mesh()
+	k = 0.09
+	for s in (-1, 1):
+		loop = [(d + k * math.cos(math.radians(t)), y + k * math.sin(math.radians(t))) for d, y, start in ((0.90 - k, 0.875 - k, 0), (0.20 + k, 0.875 - k, 90), (0.20 + k, 0.49 + k, 180), (0.90 - k, 0.49 + k, 270)) for t in range(start, start + 91, 15)]
+		for (d0, a0), (d1, a1) in zip(loop, loop[1:] + loop[:1]):
+			joints.rod(on_glacis(d0, s * a0), on_glacis(d1, s * a1), 0.0022, 6)
+	for y in (-0.39, 0.19):
+		joints.rod(on_glacis(0.10, y), on_glacis(0.93, y), 0.0022, 6)
+	joints.make("glacis_joints", m["black"])
 	rims, tyres = Mesh(), Mesh()
 	for d in (2.70, 3.18):
 		wheel(rims, tyres, d, 1.225 + WHEEL_R, 1, WHEEL_R, 1.22)
 	rims.box((2.44, 3.44), (1.275, 1.283), (1.215, 1.36)).box((2.44, 2.455), (1.13, 1.283), (1.215, 1.36)).box((3.425, 3.44), (1.13, 1.283), (1.215, 1.36))
 	rims.make("spare_wheels", m["paint"], smooth=True)
 	tyres.make("spare_tyres", m["rubber"], smooth=True)
-	tools = Mesh().rod(P(3.15, -1.36, 1.245), P(4.25, -1.36, 1.245), 0.016, 10).rod(P(3.3, -1.30, 1.245), P(4.4, -1.30, 1.245), 0.012, 10)
-	tools.box((3.35, 3.75), (-1.26, -1.16), (1.215, 1.31)).rod(P(3.80, -1.21, 1.27), P(4.05, -1.21, 1.27), 0.05, 16)
-	tools.make("tools", m["steel"], smooth=True)
 
 
 def rear(m):
